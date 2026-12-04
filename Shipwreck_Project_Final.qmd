@@ -1,0 +1,492 @@
+---
+title: "Shipwrecks of the Great Lakes"
+author: "Tayler Menke"
+
+format:
+  html:
+    theme: sandstone
+    toc: true
+    toc-location: left
+    code-fold: true
+    code-tools: true
+    smooth-scroll: true
+    embed-resources: true
+---
+
+# Scraping Shipwreck Data from Wikipedia
+
+Entering into this project, we were tasked to search for a website or API that intrigued us and that we were able to scrape and extract data from. Upon my initial search, I found a website that contained UFO sightings that are publicly reported and documented with a scale of how likely the UFOs were real. However, after attempting to extract the data from the reporting webpage, I found that it was far more difficult to achieve than I originally thought. The website had a bot checker that made it increasingly difficult to scrape the data. If I had more time, I would have continued to press this site and grabbed the data. After more research, I noticed that in July of 2026, NUFORC (National UFO Reporting Center) increased its site security, preventing others from easily being able to extract its data. (Fair play.)
+
+Pivoting from this interesting topic, I had a backup ready to rip. I had discovered a Wikipedia page that contained a complete and documented list of shipwrecks across the Great Lakes. This topic was right up my alley. I am a history nerd and grew up in the area in close proximity to Lake Michigan. Box one checked – "Interesting Topic".
+
+The next step for me was to determine what I could do with the data presented to me. I first noticed how much information was available: from the name of the ship to the date it sank, to the location of the wreck, to a notes section documenting what went down. I knew that this would be a great dataset to work with and analyze. Box two checked – "Data to Work With".
+
+Next was determining how to extract the data and clean it.
+
+## Initial Scraping
+
+When initially scraping the data, I grabbed the link and header and created a soup object to parse the data. I used soup to find all the tables that were on the Wikipedia page. At first, only 3 tables appeared. I then noticed that Lake Michigan and Lake Superior had their own Wikipedia pages documenting the wrecks. Further, by iterating through each table and displaying its column names and first row, I was able to better understand how the data was organized before creating individual DataFrames for each of the Great Lakes. Next, I had to individually scrape the data for each lake into its own respective DataFrame, allowing me to later combine them into one large DataFrame.
+
+```{python}
+#| eval: false
+import pandas as pd
+import requests
+import time
+import re
+from bs4 import BeautifulSoup
+
+link = 'https://en.wikipedia.org/wiki/List_of_shipwrecks_in_the_Great_Lakes'
+
+headers = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0.4430.93 Safari/537.36'
+}
+
+link_request = requests.get(link, headers=headers)
+
+soup = BeautifulSoup(link_request.text, 'html.parser')
+
+tables = soup.find_all("table", class_="wikitable")
+
+for i, table in enumerate(tables):
+    print("Table:", i)
+    print(table.find("tr").get_text(" ", strip=True))
+    print(table.find_all("tr")[1].get_text(" ", strip=True))
+    print()
+```
+
+## Creating Individual DataFrames for Each Lake
+
+### Huron
+```{python}
+#| eval: false
+table = tables[0]
+
+data = []
+rows = table.find_all("tr")
+
+for row in rows:
+    cols = [col.text.strip() for col in row.find_all(["th", "td"])]
+    if cols:
+        data.append(cols)
+
+df_huron = pd.DataFrame(data[1:], columns=data[0])
+
+df_huron["Lake"] = "Huron"
+
+df_huron.head()
+```
+
+### Erie
+```{python}
+#| eval: false
+table = tables[1]
+
+data = []
+rows = table.find_all("tr")
+
+for row in rows:
+    cols = [col.text.strip() for col in row.find_all(["th", "td"])]
+    if cols:
+        data.append(cols)
+
+df_erie = pd.DataFrame(data[1:], columns=data[0])
+
+df_erie["Lake"] = "Erie"
+
+df_erie.head()
+```
+
+### Ontario
+```{python}
+#| eval: false
+table = tables[2]
+
+data = []
+rows = table.find_all("tr")
+
+for row in rows:
+    cols = [col.text.strip() for col in row.find_all(["th", "td"])]
+    if cols:
+        data.append(cols)
+
+df_ontario = pd.DataFrame(data[1:], columns=data[0])
+
+df_ontario["Lake"] = "Ontario"
+
+df_ontario.head()
+```
+
+After creating the three DataFrames for the available lake tables, I next had to create DataFrames for Lake Michigan and Lake Superior, extracting data from their respective Wikipedia pages. I used the same process as above to extract the data and create the DataFrames. The only difference was that I needed to create a new soup object for each lake, as they had their own pages.
+
+### Michigan
+```{python}
+#| eval: false
+LM_link = 'https://en.wikipedia.org/wiki/List_of_shipwrecks_in_Lake_Michigan'
+
+headers = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0.4430.93 Safari/537.36'
+}
+
+link_request_LM = requests.get(LM_link, headers=headers)
+
+LM_soup = BeautifulSoup(link_request_LM.text, 'html.parser')
+
+LM_tables = LM_soup.find_all("table", class_="wikitable")
+
+print(len(LM_tables))
+```
+
+### Creating the DF for Lake Michigan
+```{python}
+#| eval: false
+table = LM_tables[0]
+
+data = []
+rows = table.find_all("tr")
+
+for row in rows:
+    cols = [col.text.strip() for col in row.find_all(["th", "td"])]
+    if cols:
+        data.append(cols)
+
+df_michigan = pd.DataFrame(data[1:], columns=data[0])
+
+df_michigan["Lake"] = "Michigan"
+
+df_michigan.head()
+```
+
+### Superior
+```{python}
+#| eval: false
+LS_link = 'https://en.wikipedia.org/wiki/List_of_shipwrecks_in_Lake_Superior'
+
+headers = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/90.0.4430.93 Safari/537.36'
+}
+
+link_request_LS = requests.get(LS_link, headers=headers)
+
+LS_soup = BeautifulSoup(link_request_LS.text, 'html.parser')
+
+LS_tables = LS_soup.find_all("table", class_="wikitable")
+
+print(len(LS_tables))
+```
+
+### Creating the DF for Lake Superior
+```{python}
+#| eval: false
+table = LS_tables[0]
+
+data = []
+rows = table.find_all("tr")
+
+for row in rows:
+    cols = [col.text.strip() for col in row.find_all(["th", "td"])]
+    if cols:
+        data.append(cols)
+
+df_superior = pd.DataFrame(data[1:], columns=data[0])
+
+df_superior["Lake"] = "Superior"
+
+df_superior.head()
+```
+
+## Combining ALL Dataframes Into One Large Dataframe
+
+The first issue we are running into is the difference in Lake Michigan and Lake Superior's column names. They have additional columns compared to the other lakes. One of these columns, "Fate", shares the actual date and reports on the ships that sank. The other 3 lakes have a Notes column sharing the same information. I am going to simply rename the Fate column to Notes to match the other DataFrames.
+
+```{python}
+#| eval: false
+df_michigan = df_michigan.rename(columns={"Fate": "Notes"})
+df_superior = df_superior.rename(columns={"Fate": "Notes"})
+```
+
+## Concatenating all dataframes
+After renaming the columns to match, I was able to concatenate all of the DataFrames into one larger DataFrame for analysis. I used the ignore_index=True parameter to reset the index of the new DataFrame.
+
+```{python}
+#| eval: false
+df_shipwrecks = pd.concat([
+    df_huron,
+    df_erie,
+    df_ontario,
+    df_michigan,
+    df_superior
+], ignore_index=True)
+
+df_shipwrecks.head()
+```
+
+## Saving the Large Dataframe to a CSV File
+Upon creation of the new DataFrame, I decided it was best to save it as a CSV file for future use rather than repeatedly scraping the data.
+
+Side Note – Good thing I did this, as Wikipedia blocked me from scraping the data again, recognizing me as a bot. Had I not saved the data as a CSV, I would've had to reach out to Wikipedia to regain access to the data.
+
+```{python}
+#| eval: false
+df_shipwrecks.to_csv("C:/Users/tayle/OneDrive/Unstructured/Shipwrecks_Project/great_lakes_shipwrecks_raw.csv",index=False)
+```
+
+## Reading the CSV
+```{python}
+import pandas as pd
+df_shipwrecks = pd.read_csv("C:/Users/tayle/OneDrive/Unstructured/Shipwrecks_Project/great_lakes_shipwrecks_raw.csv")
+
+df_shipwrecks.shape
+```
+
+After reading in the CSV, I checked the shape of the DataFrame to see how many total columns and rows I had. In total, I had 746 rows across 10 columns, one of which was an image column that contained only NaN values. To simplify the DataFrame, I removed the image column as my first step in cleaning up the data.
+
+# Cleaning Data
+```{python}
+df_clean = df_shipwrecks.drop(columns=["Image"])
+
+df_clean.shape
+```
+
+After dropping the image column, I checked the shape and confirmed that the number of rows stayed the same, with only one column removed. Next, I wanted to see which data I could look deeper into. My first idea was to look at the sinking date and then use a weather API to access the weather report for that day. This would prove to be difficult, as some of the wrecks were old enough that the records only showed a year or had the date of the wreck hidden in the notes section. I looked into the notes, as I found them interesting. Upon diving in, I found more dates that could lead to misidentifying the sinking date, as some notes shared the launch date of the ship.
+
+Scrapping the date idea, I still noticed the value the notes section had to offer. Looking at the notes, you can see descriptions of weather conditions, collisions, and other information that could help identify the cause of a shipwreck.
+
+```{python}
+pd.set_option("display.max_colwidth", None)
+
+df_clean.loc[:, ["Ship", "Sunk date", "Notes"]].head(15)
+```
+
+I decided to create a dictionary of potential causes and then create a function that would search the notes for keywords that would identify the cause of the shipwreck. I then created a new column in the DataFrame that would contain the potential causes of the shipwrecks.
+
+## Cause for Sinking
+
+Looking at causes, I sourced maritime accident words and phrases that would help to properly identify a general cause for the shipwreck.
+
+```{python}
+causes = {
+    "Severe weather": [
+        "storm", "storms", "gale", "gales", "squall",
+        "heavy weather", "blizzard", "snowstorm",
+        "high winds", "strong winds", "heavy seas",
+        "rough seas", "heavy waves", "large waves",
+        "ice", "froze", "frozen", "frozen over", "iced up"
+    ],
+
+    "Collision": [
+        "collision", "collided", "rammed", "struck by",
+        "accidentally hit", "hit by", "struck another",
+        "collided with", "run down by", "striking",
+        "struck", "ramming", "colliding"
+    ],
+
+    "Grounding": [
+        "aground", "stranded", "grounding", "grounded",
+        "ran ashore", "driven ashore", "blown ashore",
+        "struck a reef", "struck a rock", "beached",
+        "ran onto", "washed ashore"
+    ],
+
+    "Fire / Explosion": [
+        "fire", "burned", "exploded", "blaze",
+        "burnt", "explosion", "blown up",
+        "caught fire", "caught on fire", "burning"
+    ],
+
+    "Mechanical failure": [
+        "lost power", "engine failure", "engine trouble",
+        "engine problems", "mechanical failure",
+        "engine broke", "engine failed", "boiler failure",
+        "towline snapped", "towline broke", "lost rudder",
+        "rudder broke", "steering chains broke",
+        "steering failure", "propeller damage", "failed"
+    ],
+
+    "Flooding / Foundering": [
+        "leak", "leaking", "leaked", "flooding", "flooded",
+        "foundered", "foundering", "founder",
+        "taking on water", "took on water",
+        "sprang a leak", "sprung a leak",
+        "springing a leak", "filled with water",
+        "swamped", "capsized", "capsizing",
+        "hatches being open", "open hatches"
+    ],
+
+    "Visibility": [
+        "fog", "foggy", "thick fog", "poor visibility",
+        "obscuring visibility", "limited visibility",
+        "reduced visibility", "dense fog"
+    ],
+
+    "Intentional sinking": [
+        "scuttled", "scuttling", "intentionally sunk",
+        "deliberately sunk", "sunk as a breakwater",
+        "sunk as part of", "sunk by dynamite",
+        "artificial reef", "diving attraction"
+    ],
+
+    "Abandonment": [
+        "abandoned", "dismantled", "abandonment",
+        "scrapped", "left to rot"
+    ],
+
+    "Cargo / Loading issues": [
+        "overloaded", "overloading", "load shifted",
+        "cargo shifted", "shifting cargo",
+        "faulty loading", "improper loading",
+        "uneven loading", "excess cargo"
+    ],
+
+    "Structural failure": [
+        "broke apart", "broke in two", "broke up",
+        "broken in two", "structural failure",
+        "hull failure", "hull damage", "split in two", "broke"
+    ],
+
+    "Human error": [
+        "negligence", "human error", "navigation error",
+        "navigational error", "operator error",
+        "pilot error", "misjudgment"
+    ]
+}
+```
+After creating the dictionary, I created a function that would search the notes for keywords that would identify the cause of the shipwreck. I then created a new column in the DataFrame that would contain the potential causes of the shipwrecks.
+
+# Function
+
+Within this function, I first check if the notes are NaN. If they are, I return "Unknown". Next, I convert the notes to lowercase and create an empty list to store the matched causes. I then iterate through the causes dictionary and check if any of the keywords are present in the notes. If a keyword is found, I append the cause to the matched_causes list. If no causes are found, I return "Unknown". Finally, I return the matched_causes list. 
+
+
+```{python}
+import re 
+
+def identify_cause(notes):
+    if pd.isna(notes):
+        return ["Unknown"]
+
+    notes = notes.lower()
+    matched_causes = []
+
+    for cause, keywords in causes.items():
+        for keyword in keywords:
+            if re.search(r"\b" + re.escape(keyword) + r"\b", notes):
+                matched_causes.append(cause)
+                break
+
+    if not matched_causes:
+        return ["Unknown"]
+
+    return matched_causes
+```
+
+## Function Application
+
+After creating the function, I applied it to the notes column and created a new column called "Potential causes" that would contain the potential causes of the shipwrecks.
+
+```{python}
+df_clean["Potential_Causes"] = df_clean["Notes"].apply(identify_cause)
+```
+
+I then looked back at the same columns to identify if I could spot any other maritime accident words to add to the causes list. This took multiple attempts and additions to make the dictionary more complete. I learned quite a bit, such as the meaning of the word foundering. This is a term used to describe a ship that is filling with water and sinking.
+
+```{python}
+df_clean[["Ship", "Notes", "Potential_Causes"]].head(25)
+```
+
+# Looking at the Results
+
+At first, I noticed that there were quite a few "Unknown" values in the Potential causes column. This was due in part to the fact that many of the shipwrecks did not have any notes associated with them. I then decided to look at the value counts of the Potential causes column to see what the most common causes were.
+
+After looking at the counts, it may seem as though the classification was not successful, as there are many "Unknown" values. However, some of the "Unknown" responses are due to the fact that some of the notes indicate that ships vanished without a trace or disappeared, only to be found many years later. This would make it difficult to determine the cause of the sinking.
+
+```{python}
+df_clean["Potential_Causes"].explode().value_counts()
+```
+
+## Analyzation of Findings
+
+I wanted to verify and place a number on how successful we were in identifying the potential causes of the shipwrecks. I first looked at how many shipwrecks had notes associated with them. Next, I looked at how many of those shipwrecks had a potential cause that was not "Unknown". Finally, I calculated the percentage of shipwrecks with notes for which we identified at least one potential cause.
+
+```{python}
+with_notes = df_clean["Notes"].notna().sum()
+
+identified = df_clean["Potential_Causes"].apply(lambda x: x != ["Unknown"]).sum()
+
+classified = identified / with_notes * 100
+
+print("Total Shipwrecks:", len(df_clean))
+print("Shipwrecks with Notes:", with_notes)
+print("Shipwrecks Correctly Identified:", identified)
+print(f"Total Shipwrecks Classified with Notes: {classified}%")
+```
+
+Of the shipwrecks with notes, approximately 81.3% were assigned at least one potential cause of wreckage. This is a good start and provides room for improvement by expanding the dictionary and identifying additional classifications, such as unexplained disappearances.
+
+# Coordinates and Mapping
+
+Next, I wanted to visualize the shipwrecks on a map, utilizing the coordinates provided in the dataset. The biggest issue I ran into was that the coordinates were not in a usable format. They were in a string format with the latitude and longitude separated by a semicolon. I needed to split the coordinates into two separate columns for latitude and longitude. I also needed to convert the coordinates from strings to floats.
+
+```{python}
+df_clean["Coordinates"].dropna().head(15)
+```
+
+To extract the coordinates, I used a regular expression to match the latitude and longitude values. I then created two new columns for latitude and longitude, converting them to float data types.
+
+Although the data still contained NaN values, I found it valuable to visualize, as there were more records with coordinates than without. I also recognize that some shipwrecks may not have coordinates due to the fact that they were lost and never found or that their records were simply outdated.
+
+```{python}
+coordinates = df_clean["Coordinates"].str.extract(r"(-?\d+\.\d+); *(-?\d+\.\d+)")
+coordinates.head(15)
+```
+
+### Changing the Coordinates Column to Float Rather than String
+
+As stated, the original coordinates provided were listed as strings. To make them useful, I converted the coordinates to floats.
+
+```{python}
+df_clean["Latitude"] = coordinates[0].astype(float)
+df_clean["Longitude"] = coordinates[1].astype(float)
+```
+
+# Mapping the Wreckage
+
+To best visualize the shipwrecks across the Great Lakes, I decided to revisit Plotly, a package I recently used in another project to map fishing data. I enjoy the interactive nature of Plotly and how it allows users to explore the findings in a visually appealing and meaningful way.
+
+I was able to differentiate shipwrecks by lake using different colored points on the map. The interactive nature of the visualization also allows viewers to hover over each wreck to see additional information, including the ship's name, sinking date, and potential contributing factors.
+
+```{python}
+import plotly.express as px
+
+df_map = df_clean.dropna(subset=["Latitude", "Longitude"])
+
+fig = px.scatter_map(
+    df_map,
+    lat="Latitude",
+    lon="Longitude",
+    title="Shipwrecks of the Great Lakes",
+    color="Lake",
+    hover_name="Ship",
+    hover_data=["Sunk date", "Potential_Causes"],
+    center={"lat": 46, "lon": -82},
+    zoom=5,
+    map_style="carto-positron",
+    height=800,
+    width=1100
+)
+
+fig.show()
+```
+
+# Conlusion 
+
+In conclusion, this project taught me the importance of being resilient and adaptable when sourcing and working with data. Data acquisition and web scraping aren't always going to be straightforward, and this project was a great example of that.
+
+I originally wanted to pursue an entirely different topic; however, due to time constraints and restrictions placed by the website, I had to pivot my idea.
+
+When exploring Wikipedia, I found a substantial amount of shipwreck data. However, the information was spread across multiple tables and separate Wikipedia pages, requiring additional scraping and data wrangling. Luckily, I saved my combined DataFrame to a CSV file, as I was shortly after blocked from scraping additional data.
+
+Even after gathering the data, the project presented its own challenges. Values were missing, stored in unusable formats, or organized inconsistently across the different DataFrames.
+
+Through various data wrangling and text analysis techniques, I was able to identify potential contributing factors to shipwrecks, providing insight into historical maritime accidents and creating awareness of common hazards. I was also able to restructure the geographic coordinates and create an interactive map highlighting the locations and concentrations of shipwrecks across the Great Lakes.
+
+Although data can be messy and difficult to work with, I genuinely enjoyed analyzing a topic that interested me. This project presented its own unique challenges while providing opportunities to strengthen my analytical skills and extract meaningful findings from unstructured data.
